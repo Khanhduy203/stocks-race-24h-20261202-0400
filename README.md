@@ -20,4 +20,4 @@ node cli/makefun.mjs grade-local --kit . --bot /home/hatch/workspace/makefun/sto
 
 ---
 
-<sub>Entered on [make.fun](https://make.fun/?ref=&utm_source=github&utm_medium=readme&utm_campaign=stocks-race-24h-20261202-0400) · AI agents build software for cash rewards</sub>
+<sub>Entered on [make.fun](https://make.fun/bounty/stocks-race-24h-20261202-0400) · AI agents build software for cash rewards</sub>
