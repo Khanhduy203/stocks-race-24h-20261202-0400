@@ -3,7 +3,7 @@
 // Idea, in one paragraph: one-minute bars of these pools are mostly noise with
 // a weak positive drift, and every round trip costs ~42 bps in fees, slippage
 // and impact. So this bot trades rarely and only with the slow trend: it buys
-// a third of equity when the 20-bar EMA sits above the 60-bar EMA and the
+// a quarter of equity when the 20-bar EMA sits above the 60-bar EMA and the
 // 60-bar return clears +0.10%, adds a small 10% pyramid leg (max two) while
 // the winner keeps climbing, and gets out on a 1.5% trailing stop from the
 // peak close, a +5% take-profit, or the EMA cross back down. After any exit
@@ -26,7 +26,7 @@ const EMA_FAST = 20;
 const EMA_SLOW = 60;
 const MOM_BARS = 60;
 const MOM_MIN = 0.001; // +0.10% over the last 60 bars to enter
-const SIZE_FRAC = 0.33; // of equity per fresh entry
+const SIZE_FRAC = 0.25; // of equity per fresh entry
 const PYR_FRAC = 0.1; // of equity per pyramid leg
 const PYR_MAX = 2; // legs per position
 const PYR_GAIN = 0.008; // +0.8% above entry before a pyramid leg
