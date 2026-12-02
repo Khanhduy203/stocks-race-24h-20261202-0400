@@ -105,7 +105,11 @@ await runBars({
           a.entryPx = 0;
           a.peak = 0;
           a.adds = 0;
-          a.coolUntil = scored + COOLDOWN;
+          // Fills land one batch after the exit decision, so measure the
+          // cooldown from that decision bar, not the fill bar: minus one
+          // keeps the re-entry timing byte-identical to deciding it at
+          // order time, while still only starting it on a confirmed fill.
+          a.coolUntil = scored + COOLDOWN - 1;
         }
       }
     }
