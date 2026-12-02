@@ -78,8 +78,13 @@ await runBars({
     const orders: OrderInput[] = [];
 
     // Fold the fills of the previous batch's orders into per-asset trade state.
-    // A buy's fill price becomes the entry price (and the peak seed); a sell
-    // that emptied the position leaves the asset flat.
+    // State changes only on a confirmed fill: an order that was rejected
+    // leaves the position (and its stop, peak and pyramid count) untouched,
+    // so the next batch re-evaluates the exit and re-sends the sell instead
+    // of holding a stateless position that only an EMA cross could exit.
+    // A buy's fill price becomes the entry price (and the peak seed) when it
+    // opens the position; a later buy fill is a pyramid leg. A sell that
+    // emptied the position leaves the asset flat and starts its cooldown.
     for (const f of batch.fills) {
       if (f.status !== 'filled') continue;
       const a = assetState(f.symbol);
@@ -91,6 +96,8 @@ await runBars({
           a.entryPx = px;
           a.peak = px;
           a.adds = 0;
+        } else {
+          a.adds += 1;
         }
       } else {
         const held = state.positions.get(f.symbol);
@@ -98,6 +105,7 @@ await runBars({
           a.entryPx = 0;
           a.peak = 0;
           a.adds = 0;
+          a.coolUntil = scored + COOLDOWN;
         }
       }
     }
@@ -130,15 +138,13 @@ await runBars({
     let cashLeft = microToUsdc(state.cash);
 
     // Forced flatten: sell every position, then stay flat to the end.
+    // No fresh entry can follow: the entry cutoff (1300) is already past,
+    // and the confirmed sell fill starts the cooldown. State is left alone
+    // here so a rejected flatten sell is simply re-sent on the next bar.
     if (scored >= FLATTEN_AT) {
       for (const [sym, pos] of state.positions) {
         if (pos.qty > 0n) {
           orders.push({ side: 'sell', symbol: sym, qty: pos.qty, max_slippage_bps: MAX_SLIP_BPS });
-          const a = assetState(sym);
-          a.entryPx = 0;
-          a.peak = 0;
-          a.adds = 0;
-          a.coolUntil = Number.MAX_SAFE_INTEGER;
         }
       }
       return orders;
@@ -159,10 +165,9 @@ await runBars({
         const crossDown = a.emaFast < a.emaSlow;
         if (stopHit || tpHit || crossDown) {
           orders.push({ side: 'sell', symbol: sym, qty: held.qty, max_slippage_bps: MAX_SLIP_BPS });
-          a.entryPx = 0;
-          a.peak = 0;
-          a.adds = 0;
-          a.coolUntil = scored + COOLDOWN;
+          // The fills fold clears the position state and starts the
+          // cooldown once this sell actually fills; until then the stop,
+          // peak and entry price stay live so a rejected sell is retried.
           continue;
         }
         // --- pyramid: winner still climbing, room under the cap ---
@@ -182,7 +187,8 @@ await runBars({
               max_slippage_bps: MAX_SLIP_BPS,
             });
             cashLeft -= add;
-            a.adds += 1;
+            // The fills fold counts this leg once it actually fills, so a
+            // rejected pyramid buy does not consume one of the two legs.
           }
         }
       } else {
